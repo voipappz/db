@@ -43,6 +43,7 @@ The image is built from Ubuntu 24.04 and includes:
 - **pgEdge Enterprise PostgreSQL 17** with logical replication
 - **Spock** — multi-master replication extension (shared_preload_libraries)
 - **prefix** — built from source (telephone prefix ranges for LCR)
+- **pgmq** — a message queue as SQL objects, built from source at a pinned version. Available only: a database gets it with `CREATE EXTENSION pgmq;`. It is not created in `voipappz`; queue tables must stay out of Spock replication
 - **pg_stat_statements** — query performance tracking
 - Runs as `pgedge` user (non-root)
 - Exposes port 5432 (PostgreSQL)
@@ -273,6 +274,7 @@ GitHub Actions runs checks on pull requests and main pushes; main publishes only
 2. **test** — Single-node verification:
    - `voipappz` created with zero tables; freeswitch/kamailio/kong absent
    - Extensions (hstore, uuid-ossp, prefix, spock)
+   - pgmq sends and reads a message in a scratch database, and is absent from `voipappz`
    - CIS logging/audit settings; event_store_events is NOT seeded
    - Dump/restore round-trip (custom, tar, SQL, schema-only, data-only)
    - An existing config volume gets TimescaleDB preloaded on restart (upgrade path)

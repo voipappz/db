@@ -85,6 +85,7 @@ verify: build
 		echo "" && \
 		echo "--- Installed extensions ---" && \
 		ls /usr/share/postgresql/*/extension/ | grep -E "prefix|spock" && \
+		ls /usr/share/postgresql/*/extension/pgmq.control && \
 		echo "" && \
 		echo "--- SQL init files ---" && \
 		ls -la /home/pgedge/scripts/sql/ && \
@@ -123,6 +124,14 @@ test: build
 	@echo "--- Checking databases ---"
 	@docker exec pgedge-test psql -U postgres -d postgres -t -A -c \
 		"SELECT datname FROM pg_database WHERE datname = 'voipappz';"
+	@echo ""
+	@echo "--- pgmq: send and read one message in a scratch database ---"
+	@docker exec pgedge-test psql -U postgres -d postgres -q -c "CREATE DATABASE pgmq_smoke;"
+	@docker exec pgedge-test psql -U postgres -d pgmq_smoke -q -t -A -v ON_ERROR_STOP=1 \
+		-c "CREATE EXTENSION pgmq;" -c "SELECT pgmq.create('smoke');" \
+		-c "SELECT pgmq.send('smoke', '{\"n\":1}');" \
+		-c "SELECT message FROM pgmq.read('smoke', 30, 1);" | grep -q '"n": *1'
+	@echo "pgmq: OK"
 	@echo ""
 	@docker rm -f pgedge-test
 	@echo "=== Smoke test passed ==="

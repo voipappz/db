@@ -23,6 +23,7 @@ jobs:
           docker run --rm --entrypoint bash ghcr.io/voipappz/db:pgedge -c \
             'pg_config --version && \
              ls /usr/share/postgresql/*/extension/ | grep -E "prefix|spock" && \
+             ls /usr/share/postgresql/*/extension/pgmq.control && \
              test -x /home/pgedge/scripts/init-node.sh && \
              ls /home/pgedge/scripts/sql/ && \
              echo "Image OK"'
@@ -85,6 +86,17 @@ jobs:
               "SELECT 1 FROM pg_extension WHERE extname='${ext}';" | grep -q 1
             echo "  voipappz.${ext}: OK"
           done
+      - name: Verify pgmq sends and reads a message (scratch database, not voipappz)
+        run: |
+          docker exec pgedge-test psql -U postgres -d postgres -q -c "CREATE DATABASE pgmq_smoke;"
+          docker exec pgedge-test psql -U postgres -d pgmq_smoke -q -t -A -v ON_ERROR_STOP=1 \
+            -c "CREATE EXTENSION pgmq;" -c "SELECT pgmq.create('smoke');" \
+            -c "SELECT pgmq.send('smoke', '{\"n\":1}');" \
+            -c "SELECT message FROM pgmq.read('smoke', 30, 1);" | grep -q '"n": *1'
+          N=$(docker exec pgedge-test psql -U postgres -d voipappz -t -A -c \
+            "SELECT count(*) FROM pg_extension WHERE extname='pgmq';")
+          [ "$N" = "0" ] || { echo "FAIL: pgmq is installed in voipappz"; exit 1; }
+          echo "  pgmq round trip: OK; not in voipappz: OK"
       - name: Verify an existing config volume picks up TimescaleDB on restart
         run: |
           # postgresql.conf is written once, on a fresh config volume. An install
