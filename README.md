@@ -44,6 +44,7 @@ The image is built from Ubuntu 24.04 and includes:
 - **Spock** — multi-master replication extension (shared_preload_libraries)
 - **prefix** — built from source (telephone prefix ranges for LCR)
 - **pgmq** — a message queue as SQL objects, built from source at a pinned version. Available only: a database gets it with `CREATE EXTENSION pgmq;`. It is not created in `voipappz`; queue tables must stay out of Spock replication
+- **PostgREST** — its static binary, as one layer (`/usr/local/bin/postgrest`), so an app's REST API and its database come from one image. Not started by the node: a stack runs it as its own container from this image with `--entrypoint postgrest`. The app-database setup it needs (roles, `auth` helpers, the pgmq change queue) is `sql/appdb/init.sql`, run with psql variables `db`, `pw`, `env`, `reader_pw`.
 - **pg_stat_statements** — query performance tracking
 - Runs as `pgedge` user (non-root)
 - Exposes port 5432 (PostgreSQL)
@@ -54,6 +55,10 @@ docker pull ghcr.io/voipappz/db:pgedge
 
 # Or build locally
 make build
+
+# Or only this repo's layers (pgmq, PostgREST, sql/appdb) on top of the current
+# image: nothing is rebuilt and no pgEdge package server is needed
+make overlay IMAGE_TAG=layers
 ```
 
 ## Quick Start
