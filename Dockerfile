@@ -51,6 +51,16 @@ RUN git clone --depth 1 https://github.com/pgaudit/set_user.git /tmp/set_user \
     && make USE_PGXS=1 install \
     && rm -rf /tmp/set_user
 
+# pgmq: a message queue as SQL objects (no library, no background worker).
+# Available only; a database gets it with CREATE EXTENSION pgmq. Never in
+# `voipappz` by default: queue tables must stay out of Spock replication.
+ARG PGMQ_VERSION=1.13.2
+RUN git clone --depth 1 --branch "v${PGMQ_VERSION}" https://github.com/pgmq/pgmq.git /tmp/pgmq \
+    && cd /tmp/pgmq/pgmq-extension \
+    && make \
+    && make install \
+    && rm -rf /tmp/pgmq
+
 # Clean up build deps
 RUN apt-get purge -y build-essential pgedge-postgresql-server-dev-${PG_VERSION} git \
     && apt-get autoremove -y \
