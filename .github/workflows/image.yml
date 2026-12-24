@@ -24,6 +24,8 @@ jobs:
             'pg_config --version && \
              ls /usr/share/postgresql/*/extension/ | grep -E "prefix|spock" && \
              ls /usr/share/postgresql/*/extension/pgmq.control && \
+             postgrest --version && \
+             test -f /home/pgedge/scripts/sql/appdb/init.sql && \
              test -x /home/pgedge/scripts/init-node.sh && \
              ls /home/pgedge/scripts/sql/ && \
              echo "Image OK"'

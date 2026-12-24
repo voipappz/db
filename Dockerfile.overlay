@@ -1,0 +1,18 @@
+# The layers this repo adds, on top of the CURRENT image: nothing in it is
+# rebuilt, so this builds while apt.pgedge.com is down. pgmq is SQL only (built
+# in stock postgres:17, files copied over); PostgREST is its static binary;
+# sql/appdb is the app-database setup. `make overlay` builds it.
+ARG BASE_IMAGE=ghcr.io/voipappz/db:latest
+FROM postgres:17 AS pgmq
+ARG PGMQ_VERSION=1.13.2
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends git make ca-certificates postgresql-server-dev-17 >/dev/null \
+ && git clone -q --depth 1 --branch "v${PGMQ_VERSION}" https://github.com/pgmq/pgmq.git /tmp/pgmq \
+ && cd /tmp/pgmq/pgmq-extension && make >/dev/null && make install >/dev/null
+FROM postgrest/postgrest:v14.18@sha256:c7cd7e265a85b05248abf53f4473fcec7e327c282d0bd0cf60f1551996d09fcf AS postgrest
+FROM ${BASE_IMAGE}
+COPY --from=pgmq /usr/share/postgresql/17/extension/pgmq* /tmp/pgmq-ext/
+USER root
+RUN cp /tmp/pgmq-ext/* "$(pg_config --sharedir)/extension/" && rm -rf /tmp/pgmq-ext
+COPY --from=postgrest /bin/postgrest /usr/local/bin/postgrest
+COPY --chown=pgedge:pgedge sql/appdb/ /home/pgedge/scripts/sql/appdb/
+USER pgedge

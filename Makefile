@@ -1,5 +1,6 @@
 IMAGE_NAME := ghcr.io/voipappz/db
 IMAGE_TAG  := pgedge
+BASE_IMAGE ?= ghcr.io/voipappz/db:latest
 COMPOSE    := docker compose
 NODE       ?= pgedge-n1
 DB_USER    ?= postgres
@@ -17,7 +18,7 @@ S3_BACKUP_IMAGE := nirlevi/postgres-backup-s3:17
 
 .DEFAULT_GOAL := help
 
-.PHONY: help build verify test customer-audit customer-audit-check cis-report cis-check up down logs clean ps \
+.PHONY: help build overlay verify test customer-audit customer-audit-check cis-report cis-check up down logs clean ps \
         setup psql shell status \
         dump dump-db dump-schema dump-data dump-db-schema dump-db-data \
         restore restore-db \
@@ -76,6 +77,11 @@ help:
 build:
 	docker build -t $(IMAGE_NAME):$(IMAGE_TAG) .
 
+# The repo's layers on top of the current image (no pgEdge packages needed):
+#   make overlay verify-only IMAGE_TAG=layers   [BASE_IMAGE=...]
+overlay:
+	docker build -f Dockerfile.overlay --build-arg BASE_IMAGE=$(BASE_IMAGE) -t $(IMAGE_NAME):$(IMAGE_TAG) .
+
 # Verify the image: check PG, extensions, and SQL files
 verify: build
 	@echo "=== Verifying image contents ==="
@@ -86,6 +92,10 @@ verify: build
 		echo "--- Installed extensions ---" && \
 		ls /usr/share/postgresql/*/extension/ | grep -E "prefix|spock" && \
 		ls /usr/share/postgresql/*/extension/pgmq.control && \
+		echo "" && \
+		echo "--- PostgREST layer ---" && \
+		postgrest --version && \
+		test -f /home/pgedge/scripts/sql/appdb/init.sql && echo "sql/appdb/init.sql: OK" && \
 		echo "" && \
 		echo "--- SQL init files ---" && \
 		ls -la /home/pgedge/scripts/sql/ && \

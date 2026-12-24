@@ -1,3 +1,8 @@
+# PostgREST rides in this image as one layer (its static binary), so an app's
+# REST API and its database come from one image. It is NOT started here: a
+# stack runs it as its own container from this image, `--entrypoint postgrest`.
+FROM postgrest/postgrest:v14.18@sha256:c7cd7e265a85b05248abf53f4473fcec7e327c282d0bd0cf60f1551996d09fcf AS postgrest
+
 FROM ubuntu:24.04
 LABEL org.opencontainers.image.source="https://github.com/voipappz/db"
 
@@ -87,6 +92,8 @@ COPY init-node.sh backup.sh backup-s3.sh restore.sh /home/pgedge/scripts/
 RUN chmod +x /home/pgedge/scripts/init-node.sh /home/pgedge/scripts/backup.sh /home/pgedge/scripts/restore.sh \
     && mkdir -p /backups && chown pgedge:pgedge /backups \
     && chown -R pgedge:pgedge /home/pgedge/scripts
+
+COPY --from=postgrest /bin/postgrest /usr/local/bin/postgrest
 
 EXPOSE 5432
 USER pgedge
